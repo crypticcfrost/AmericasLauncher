@@ -19,7 +19,17 @@ public sealed class RunnerService
         !string.IsNullOrWhiteSpace(CustomRunnersRoot) ? CustomRunnersRoot : Paths.Root;
 
     public static string SourceDir(RunnerProfile p) => Path.Combine(EffectiveRunnersRoot, "sources", p.Id);
-    public static string ExePath(RunnerProfile p) => Path.Combine(SourceDir(p), p.Exe);
+    /// <summary>The names a Custom Runner's build may produce in the folder of <see cref="RunnerProfile.Exe"/>: VIctory forks build victory.exe, LARP forks larp.exe.</summary>
+    private static readonly string[] CustomExeNames = ["victory.exe", "larp.exe"];
+
+    public static string ExePath(RunnerProfile p)
+    {
+        var configured = Path.Combine(SourceDir(p), p.Exe);
+        if (!p.IsCustom || File.Exists(configured)) return configured;
+        var folder = Path.GetDirectoryName(configured)!;
+        return CustomExeNames.Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists) ?? configured;
+    }
+
     public static string PipelineCacheDir =>
         !string.IsNullOrWhiteSpace(CustomCacheRoot)
             ? CustomCacheRoot
@@ -428,7 +438,9 @@ public sealed class RunnerService
 
         if (!IsInstalled(p))
         {
-            log($"[!!] Build finished, but '{p.Exe}' was not found.");
+            log(p.IsCustom
+                ? $"[!!] Build finished, but none of {string.Join(", ", CustomExeNames)} was found in '{Path.GetDirectoryName(p.Exe)}'."
+                : $"[!!] Build finished, but '{p.Exe}' was not found.");
             return false;
         }
 
