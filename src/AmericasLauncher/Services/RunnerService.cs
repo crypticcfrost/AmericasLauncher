@@ -419,7 +419,9 @@ public sealed class RunnerService
             log($"> {command}");
             // Run through a script file instead of one long "cmd /c" line: no quoting surprises with "(x86)" paths,
             // vcvars' own noise ("The system cannot find the file specified.") is hidden, and a missing LIB is reported.
-            var lines = new List<string> { "@echo off", "chcp 65001 >NUL" };
+            // A quoted PATH entry such as "C:\Program Files (x86)\..." is a syntax error inside vcvars64.bat, and that
+            // ends this whole script with exit code 255 before the command runs: the quotes are removed first.
+            var lines = new List<string> { "@echo off", "set \"PATH=%PATH:\"=%\"", "chcp 65001 >NUL" };
             if (vcvars != null)
             {
                 lines.Add("set \"VSCMD_SKIP_SENDTELEMETRY=1\"");
